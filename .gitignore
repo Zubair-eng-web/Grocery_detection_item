@@ -1,0 +1,55 @@
+node_modules/
+.next/
+backend/.venv/
+__pycache__/
+*.pyc
+.env
+.env.local
+*.db
+backend/uploads/*
+!backend/uploads/.gitkeep
+models/*.pt
+models/*.onnx
+.pytest_cache/backend/.env
+frontend/.env.local
+backend/uploads/
+backend/test_uploads/
+backend/*.db
+docs/project_snapshot.txt
+docs/snapshot_part*.txt
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Databases and backups (data aapke PC par rahega)
+*.db
+*.sqlite
+*.sqlite3
+backups/
+
+# Uploaded or generated images
+backend/uploads/
+backend/data/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+
+# Personal notes
+zubair*.txt

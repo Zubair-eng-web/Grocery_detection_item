@@ -1,0 +1,87 @@
+﻿=== FRONTEND PAGES ===
+frontend\app\page.tsx | lines: 189 | ComingSoon: False
+frontend\app\analytics\page.tsx | lines: 12 | ComingSoon: True
+frontend\app\assistant\page.tsx | lines: 12 | ComingSoon: True
+frontend\app\barcode\page.tsx | lines: 12 | ComingSoon: True
+frontend\app\expiry\page.tsx | lines: 12 | ComingSoon: True
+frontend\app\freshness\page.tsx | lines: 12 | ComingSoon: True
+frontend\app\history\page.tsx | lines: 68 | ComingSoon: False
+frontend\app\inventory\page.tsx | lines: 151 | ComingSoon: False
+frontend\app\live-camera\page.tsx | lines: 148 | ComingSoon: False
+frontend\app\notifications\page.tsx | lines: 57 | ComingSoon: False
+frontend\app\nutrition\page.tsx | lines: 12 | ComingSoon: True
+frontend\app\prices\page.tsx | lines: 12 | ComingSoon: True
+frontend\app\products\page.tsx | lines: 81 | ComingSoon: False
+frontend\app\recipes\page.tsx | lines: 12 | ComingSoon: True
+frontend\app\scanner\page.tsx | lines: 149 | ComingSoon: False
+frontend\app\settings\page.tsx | lines: 110 | ComingSoon: False
+frontend\app\shopping-list\page.tsx | lines: 12 | ComingSoon: True
+frontend\app\waste\page.tsx | lines: 12 | ComingSoon: True
+
+=== BACKEND FILES ===
+backend\app\main.py | lines: 55
+backend\app\__init__.py | lines: 0
+backend\app\ai\gemini.py | lines: 106
+backend\app\ai\__init__.py | lines: 0
+backend\app\api\dashboard.py | lines: 159
+backend\app\api\detection.py | lines: 465
+backend\app\api\inventory.py | lines: 152
+backend\app\api\notifications.py | lines: 42
+backend\app\api\products.py | lines: 58
+backend\app\api\system.py | lines: 59
+backend\app\api\__init__.py | lines: 0
+backend\app\core\config.py | lines: 25
+backend\app\core\__init__.py | lines: 0
+backend\app\database\seed.py | lines: 268
+backend\app\database\session.py | lines: 31
+backend\app\database\__init__.py | lines: 0
+backend\app\detection\detector.py | lines: 198
+backend\app\detection\__init__.py | lines: 0
+backend\app\models\__init__.py | lines: 199
+backend\app\schemas\detection.py | lines: 31
+backend\app\schemas\__init__.py | lines: 54
+backend\app\services\inventory.py | lines: 62
+backend\app\services\__init__.py | lines: 0
+
+=== API ROUTES ===
+backend\app\api\dashboard.py: @router.get("")
+backend\app\api\detection.py: @router.get("/status")
+backend\app\api\detection.py: @router.post("/frame")
+backend\app\api\detection.py: @router.post("/scan", status_code=201)
+backend\app\api\detection.py: @router.get("/sessions")
+backend\app\api\detection.py: @router.get("/sessions/{sid}")
+backend\app\api\detection.py: @router.delete("/sessions/{sid}", status_code=204)
+backend\app\api\detection.py: @router.get("/sessions/{sid}/export.csv")
+backend\app\api\detection.py: @router.post("/sessions/{sid}/rescan")
+backend\app\api\detection.py: @router.post("/sessions/{sid}/results", status_code=201)
+backend\app\api\detection.py: @router.patch("/results/{rid}")
+backend\app\api\detection.py: @router.post("/sessions/{sid}/save-to-inventory")
+backend\app\api\detection.py: @router.get("/images/{image_id}/{kind}")
+backend\app\api\inventory.py: @router.get("")
+backend\app\api\inventory.py: @router.get("/export/csv")
+backend\app\api\inventory.py: @router.get("/{item_id}")
+backend\app\api\inventory.py: @router.post("", status_code=201)
+backend\app\api\inventory.py: @router.put("/{item_id}")
+backend\app\api\inventory.py: @router.post("/{item_id}/adjust")
+backend\app\api\inventory.py: @router.delete("/{item_id}", status_code=204)
+backend\app\api\notifications.py: @router.get("")
+backend\app\api\notifications.py: @router.post("/read-all")
+backend\app\api\notifications.py: @router.post("/{notif_id}/read")
+backend\app\api\products.py: @router.get("/api/categories")
+backend\app\api\products.py: @router.get("/api/products")
+backend\app\api\products.py: @router.post("/api/products", status_code=201)
+backend\app\api\system.py: @router.get("/api/health")
+backend\app\api\system.py: @router.get("/api/settings")
+backend\app\api\system.py: @router.put("/api/settings")
+backend\app\api\system.py: @router.post("/api/demo/reset")
+
+=== FRONTEND COMPONENTS ===
+frontend\components\ComingSoon.tsx
+frontend\components\dashboard\Charts.tsx
+frontend\components\layout\AppShell.tsx
+frontend\components\layout\Sidebar.tsx
+frontend\components\layout\Topbar.tsx
+frontend\components\scanner\ScanReview.tsx
+frontend\components\ui\confirm-dialog.tsx
+frontend\components\ui\primitives.tsx
+frontend\components\ui\toast.tsx

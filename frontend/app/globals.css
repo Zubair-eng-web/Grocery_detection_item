@@ -1,0 +1,15 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+
+body {
+  @apply bg-[#f6faf8] text-navy-800 antialiased;
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+@media print {
+  aside, header, .no-print { display: none !important; }
+  body { background: #fff !important; }
+  main { padding: 0 !important; }
+}

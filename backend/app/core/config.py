@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     yolo_model_path: str = ""
     max_files_per_scan: int = 10
     rate_limit_per_min: int = 90
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.1-flash-lite"
     yolo_tiling: bool = True
 
     @property

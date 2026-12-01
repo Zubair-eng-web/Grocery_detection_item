@@ -19,6 +19,8 @@ from app.ai import gemini
 from app.core.config import settings
 from app.database.session import get_db
 from app.detection import detector as det
+from app.detection import world as wd
+from app.detection import clip_refine
 from app.models import (DetectionResult, InventoryItem, InventoryTransaction, Notification, Product,
                         ProductCategory, ScanImage, ScanSession, UserSetting)
 from app.schemas.detection import ManualDetection, ResultPatch, SaveRequest
@@ -26,7 +28,7 @@ from app.schemas.detection import ManualDetection, ResultPatch, SaveRequest
 router = APIRouter(prefix="/api/detection", tags=["detection"])
 log = logging.getLogger("freshscan.detection")
 SOURCES = {"upload", "webcam", "mobile_camera"}
-MODES = {"yolo", "gemini", "combined"}
+MODES = {"yolo", "world", "gemini", "combined"}
 NO_STORE = {"Cache-Control": "no-store"}
 
 _hits: dict = defaultdict(deque)
@@ -67,7 +69,7 @@ def _need_cv() -> None:
 def _check_mode(mode: str) -> None:
     if mode not in MODES:
         raise HTTPException(400, f"Invalid mode. Use one of {sorted(MODES)}")
-    if mode != "yolo" and not gemini.configured():
+    if mode == "gemini" and not gemini.configured():
         raise HTTPException(400, "Gemini is not configured. Add GEMINI_API_KEY to backend\\.env and restart the "
                                  "backend, or use Local YOLO mode.")
 
@@ -100,20 +102,30 @@ def _threshold(db: Session, override: Optional[float]) -> float:
         return 0.5
 
 
-def _merge(base: list, extra: list) -> list:
-    out = list(base)
-    for g in extra:  # keep YOLO boxes, add Gemini items that do not overlap an existing box
-        if not any(det.iou(g.box, b.box) > 0.45 for b in out):
-            out.append(g)
-    return out
+def _same_item(a: str, b: str) -> bool:
+    a, b = a.lower().strip(), b.lower().strip()
+    return a == b or a in b or b in a
 
+
+def _merge(base: list, extra: list) -> list:
+    """Combine YOLO (base) and Gemini (extra) detections.
+    Same object and same name: keep YOLO (it has a confidence). Same object but a different name: YOLO knows only
+    a few COCO classes and often confuses fruit, so Gemini's name wins. Objects only Gemini saw are added."""
+    out = list(base)
+    for g in extra:
+        hit = next((b for b in out if det.iou(g.box, b.box) > 0.45), None)
+        if hit is None:
+            out.append(g)
+        elif hit.raw_label != "gemini" and not _same_item(g.label, hit.label):
+            out[out.index(hit)] = g
+    return out
 
 def _detect(img, thr: float, mode: str = "yolo", fast: bool = False):
     """Returns (detections, ignored_objects, reason). reason lists engines that failed."""
     dets: list = []
     ignored = 0
     reasons: List[str] = []
-    if mode in ("yolo", "combined"):
+    if mode == "yolo":
         st = det.detector.status()
         if st["available"]:
             try:
@@ -122,10 +134,23 @@ def _detect(img, thr: float, mode: str = "yolo", fast: bool = False):
                 reasons.append(str(e))
         else:
             reasons.append(st["reason"])
+    if mode in ("world", "combined"):
+        st = wd.world.status()
+        if st["available"]:
+            try:
+                wconf = wd.conf_for(thr)
+                if clip_refine.available():
+                    wconf = min(wconf, 0.12)  # find more boxes, CLIP removes the wrong ones
+                dets = wd.world.detect(img, wconf, tiled=(not fast and settings.yolo_tiling))
+                dets = clip_refine.refine(img, dets)
+            except det.DetectorUnavailable as e:
+                reasons.append(str(e))
+        else:
+            reasons.append(st["reason"])
     if mode in ("gemini", "combined"):
         try:
             h, w = img.shape[:2]
-            extra = gemini.detect_items(det.encode_jpeg(det.resize_max(img, 1280)), w, h)
+            extra = gemini.detect_items(det.encode_jpeg(det.resize_max(img, 1600)), w, h)
             dets = _merge(dets, extra)
         except gemini.GeminiError as e:
             reasons.append(f"Gemini: {e}")
@@ -134,8 +159,12 @@ def _detect(img, thr: float, mode: str = "yolo", fast: bool = False):
 
 def _model_label(mode: str) -> str:
     parts = []
-    if mode in ("yolo", "combined"):
+    if mode == "yolo":
         st = det.detector.status()
+        if st["available"]:
+            parts.append(st["model_name"])
+    if mode in ("world", "combined"):
+        st = wd.world.status()
         if st["available"]:
             parts.append(st["model_name"])
     if mode in ("gemini", "combined") and gemini.configured():
@@ -208,7 +237,7 @@ def status(db: Session = Depends(get_db)):
     return {**det.detector.status(), "threshold": _threshold(db, None),
             "max_upload_mb": settings.max_upload_mb, "max_files": settings.max_files_per_scan,
             "gemini": {"configured": gemini.configured(), "model": settings.gemini_model},
-            "tiling": settings.yolo_tiling}
+            "tiling": settings.yolo_tiling, "world": wd.world.status()}
 
 
 @router.post("/frame")

@@ -5,6 +5,7 @@ import base64
 import json
 import logging
 import re
+import time
 from typing import List
 
 import httpx
@@ -15,6 +16,8 @@ from app.detection.detector import Det
 
 log = logging.getLogger("freshscan.gemini")
 CATS = {c.lower(): c for c in CATEGORIES}
+RETRY_STATUS = {500, 502, 503, 504}
+ATTEMPTS = 3
 
 
 class GeminiError(RuntimeError):
@@ -27,13 +30,20 @@ def configured() -> bool:
 
 def _prompt() -> str:
     return (
-        "You are a grocery inventory assistant. Look at the image and list EVERY individual food or grocery item "
-        "you can see, one entry per physical object (for example 12 apples means 12 entries). Use simple singular "
-        "common English names such as Apple, Tomato, Milk Carton, Rice Bag. Do not guess brands you cannot read. "
-        "Ignore people, hands, furniture and non-grocery objects. 'category' must be exactly one of: "
-        + ", ".join(CATEGORIES) + ". Return JSON only in this form: "
-        '{"items":[{"name":"Apple","category":"Fruits","box_2d":[ymin,xmin,ymax,xmax]}]} '
-        "with box_2d coordinates normalised to 0-1000."
+        "You are an expert greengrocer and grocery inventory assistant. Carefully inspect the WHOLE image, "
+        "including the edges, background, shelves, bags and partly hidden items. List EVERY individual fruit, "
+        "vegetable, herb and grocery item, one entry per physical object (12 apples = 12 entries). "
+        "Be specific with produce names, for example Green Apple, Red Apple, Cherry Tomato, Spring Onion, "
+        "Bell Pepper, Green Chili, Bitter Gourd, Bottle Gourd, Ridge Gourd, Okra, Eggplant, Cauliflower, "
+        "Cabbage, Spinach, Fenugreek, Coriander, Mint, Potato, Sweet Potato, Taro, Onion, Garlic, Ginger, "
+        "Lemon, Mango, Guava, Pomegranate, Grapes, Papaya, Watermelon, Melon, Pear, Peach, Plum, Strawberry, "
+        "Pineapple, Cucumber, Radish, Turnip, Pumpkin, Dates, Chikoo, Jamun, Lychee, Avocado, Kiwi. "
+        "For packaged goods read the visible label and use a short generic name such as Milk, Rice Bag, "
+        "Cooking Oil, Biscuits, Tea, Juice Bottle. Do not invent brands you cannot read. "
+        "Use simple singular English names. Ignore people, hands, plates, tables and non-food objects. "
+        "'category' must be exactly one of: " + ", ".join(CATEGORIES) + ". "
+        'Return JSON only in this form: {"items":[{"name":"Apple","category":"Fruits","box_2d":[ymin,xmin,ymax,xmax]}]} '
+        "with box_2d coordinates normalised to 0-1000. Do not skip small or overlapping items."
     )
 
 
@@ -85,16 +95,28 @@ def detect_items(jpeg: bytes, width: int, height: int) -> List[Det]:
                                 {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpeg).decode()}}]}],
         "generationConfig": {"temperature": 0, "responseMimeType": "application/json", "maxOutputTokens": 16384},
     }
-    try:
-        r = httpx.post(url, json=body, headers={"x-goog-api-key": settings.gemini_api_key}, timeout=90)
-    except httpx.HTTPError:
-        raise GeminiError("could not reach the Gemini API (check your internet connection)")
+    r = None
+    for attempt in range(ATTEMPTS):
+        last = attempt == ATTEMPTS - 1
+        try:
+            r = httpx.post(url, json=body, headers={"x-goog-api-key": settings.gemini_api_key}, timeout=90)
+        except httpx.HTTPError:
+            if last:
+                raise GeminiError("could not reach the Gemini API (check your internet connection)")
+            time.sleep(2 * (attempt + 1))
+            continue
+        if r.status_code in RETRY_STATUS and not last:
+            log.warning("Gemini HTTP %s, retrying", r.status_code)
+            time.sleep(2 * (attempt + 1))
+            continue
+        break
     if r.status_code != 200:
         log.warning("Gemini HTTP %s", r.status_code)
         msg = {400: "request rejected (check GEMINI_API_KEY and GEMINI_MODEL)",
-               401: "API key rejected", 403: "API key rejected or not allowed",
+               401: "API key rejected", 403: "access denied. The Gemini free tier may be unavailable for this project, check billing at aistudio.google.com/billing",
                404: "model not found (set GEMINI_MODEL in backend\\.env to a current vision model)",
-               429: "rate limit or quota reached, try again later"}.get(r.status_code, f"API error {r.status_code}")
+               429: "rate limit or quota reached, try again later",
+               503: "Gemini is busy right now, try again in a few seconds"}.get(r.status_code, f"API error {r.status_code}")
         raise GeminiError(msg)
     try:
         cands = r.json().get("candidates") or []

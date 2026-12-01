@@ -53,3 +53,7 @@ Thumbs.db
 
 # Personal notes
 zubair*.txt
+
+# Model weights (bade files, download scripts se aati hain)
+backend/weights/
+*.pt

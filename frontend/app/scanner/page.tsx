@@ -11,8 +11,9 @@ import { cn } from "@/lib/utils";
 
 const OK_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MODES = [
-  ["yolo", "Local YOLO", "Private, runs on this PC. Knows only a few fruits and vegetables."],
-  ["combined", "YOLO + Gemini", "Best for mixed photos. The image is sent to Google Gemini."],
+  ["world", "Local AI (recommended)", "Private, runs on this PC, no internet. Detects about 80 fruits, vegetables and packaged items."],
+  ["yolo", "Basic YOLO", "Fastest. Knows only about 10 items such as apple, banana, orange, broccoli, carrot."],
+  ["combined", "Local AI + Gemini", "Best for mixed photos. The image is sent to Google Gemini."],
   ["gemini", "Gemini only", "Recognises many grocery items. The image is sent to Google Gemini."],
 ] as const;
 
@@ -22,7 +23,7 @@ export default function ScannerPage() {
   const [files, setFiles] = useState<File[]>([]);
   const [fromCamera, setFromCamera] = useState(false);
   const [threshold, setThreshold] = useState<number | null>(null);
-  const [mode, setMode] = useState<string>("yolo");
+  const [mode, setMode] = useState<string>("world");
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
   const [scanId, setScanId] = useState<number | null>(null);
@@ -36,6 +37,7 @@ export default function ScannerPage() {
   const maxFiles = st?.max_files ?? 10;
   const thr = threshold ?? st?.threshold ?? 0.5;
   const gemOk = !!st?.gemini?.configured;
+  useEffect(() => { if (gemOk) setMode("combined"); }, [gemOk]);
 
   function add(list: FileList | File[] | null, camera: boolean) {
     if (!list) return;
@@ -81,7 +83,7 @@ export default function ScannerPage() {
           <span><b>YOLO model not ready:</b> {st.reason} You can use Gemini mode or add items manually.</span>
         </div>
       )}
-      {st?.available && (
+      {st?.available && mode === "yolo" && (
         <div className="rounded-xl border border-navy-100 bg-white px-4 py-3 text-xs text-navy-500">
           Local model <b>{st.model_name}</b> (CPU) recognises only: {st.supported_classes.map((c) => c.label).join(", ")}. For other groceries use a Gemini mode or add items manually.
         </div>
@@ -89,19 +91,19 @@ export default function ScannerPage() {
 
       <Card className="space-y-3 p-5">
         <h3 className="text-sm font-semibold text-navy-800">Detection engine</h3>
-        <div className="grid gap-2 md:grid-cols-3">
+        <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-4">
           {MODES.map(([v, label, desc]) => {
-            const locked = v !== "yolo" && !gemOk;
+            const locked = (v === "gemini" || v === "combined") && !gemOk;
             return (
               <button key={v} disabled={locked} onClick={() => setMode(v)} className={cn("rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50", mode === v ? "border-brand-500 bg-brand-50" : "border-navy-100 hover:bg-navy-50")}>
-                <p className="flex items-center gap-1.5 text-sm font-semibold text-navy-800">{v !== "yolo" && <Cloud className="h-3.5 w-3.5" />}{label}</p>
+                <p className="flex items-center gap-1.5 text-sm font-semibold text-navy-800">{(v === "gemini" || v === "combined") && <Cloud className="h-3.5 w-3.5" />}{label}</p>
                 <p className="mt-0.5 text-xs text-navy-500">{desc}</p>
               </button>
             );
           })}
         </div>
         {!gemOk && st && <p className="text-xs text-navy-400">Gemini modes are off. Set GEMINI_API_KEY in backend\.env and restart the backend to enable them.</p>}
-        {mode !== "yolo" && <p className="text-xs text-purple-700">Privacy: images are sent to Google&apos;s Gemini API for this scan. Gemini items are marked &quot;AI est.&quot; because they are estimates and can be wrong.</p>}
+        {(mode === "gemini" || mode === "combined") && <p className="text-xs text-purple-700">Privacy: images are sent to Google&apos;s Gemini API for this scan. Gemini items are marked &quot;AI est.&quot; because they are estimates and can be wrong.</p>}
       </Card>
 
       <Card className="p-5">
